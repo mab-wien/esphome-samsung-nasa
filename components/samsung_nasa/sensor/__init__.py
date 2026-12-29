@@ -5,6 +5,8 @@ from esphome.const import (
     CONF_DEFAULTS,
     CONF_DELTA,
     CONF_FILTERS,
+    CONF_LAMBDA,
+    CONF_MULTIPLY,
     CONF_OR,
     CONF_TYPE_ID,
 )
@@ -24,6 +26,7 @@ from .. import (
     NASA_DEVICE_ID
 )
 from ..nasa.fsv_sensors import FSV_INFO_MESSAGE, FSV_NUMBER, fsv_preset
+from ..nasa.sensor_presets import sensor_presets
 from ..nasa.sensors import sensors
 
 
@@ -31,12 +34,48 @@ AUTO_LOAD = ["samsung_nasa"]
 DEPENDENCIES = ["samsung_nasa"]
 
 CONF_DELTA_FILTER_ID = "delta_filter_id"
+CONF_PRESET = "preset"
+
+def has_conversion(filters):
+    if isinstance(filters, dict):
+        filters = [filters]
+    return any(
+        CONF_LAMBDA in f or CONF_MULTIPLY in f or has_conversion(f.get(CONF_OR))
+        for f in filters or [] if isinstance(f, dict)
+    )
+
+def requested_preset(config):
+    """The preset for 'preset: true'; it does the complete conversion of the raw value."""
+    nasa_message = config[NASA_MESSAGE]
+    nasa_sensor = sensor_presets.get(nasa_message, sensors.get(nasa_message))
+    if nasa_sensor is None:
+        raise cv.Invalid(
+            f"There is no preset for message {nasa_message}. "
+            f"Remove '{CONF_PRESET}' and set unit, device class and filters yourself",
+            path=[CONF_PRESET]
+        )
+    if has_conversion(config.get(CONF_FILTERS)):
+        raise cv.Invalid(
+            f"'{CONF_PRESET}: true' already converts the raw value, a '{CONF_MULTIPLY}' or '{CONF_LAMBDA}' "
+            f"filter would convert it twice. Remove the filter or remove '{CONF_PRESET}'",
+            path=[CONF_FILTERS]
+        )
+    return nasa_sensor
 
 def validate(config):
     if NASA_FSV in config:
+        if config.get(CONF_PRESET):
+            raise cv.Invalid(f"'{CONF_PRESET}' is only for '{NASA_MESSAGE}', '{NASA_FSV}' is always configured", path=[CONF_PRESET])
         nasa_sensor = fsv_preset(config, "sensor")
+    elif config.get(CONF_PRESET) and NASA_MESSAGE in config:
+        nasa_sensor = requested_preset(config)
     elif NASA_MESSAGE in config:
         nasa_sensor = sensors.get(config[NASA_MESSAGE])
+        if nasa_sensor is not None and config[NASA_MESSAGE] in sensor_presets:
+            cv._LOGGER.warning(
+                "The automatic configuration of NASA message %s is wrong and only kept for existing sensors. "
+                "Use '%s: true' for the corrected one", config[NASA_MESSAGE], CONF_PRESET
+            )
     else:
         return config
 
@@ -91,6 +130,7 @@ nasa_schema = cv.All(
         {
             cv.Optional(NASA_MESSAGE): cv.hex_int,
             cv.Optional(NASA_FSV): FSV_NUMBER,
+            cv.Optional(CONF_PRESET): cv.boolean
         },
         extra=cv.ALLOW_EXTRA
     ),
@@ -113,6 +153,7 @@ CONFIG_SCHEMA = cv.All(
             cv.GenerateID(): cv.declare_id(NASA_Sensor),
             cv.Required(NASA_MESSAGE): cv.hex_int,
             cv.Optional(NASA_FSV): FSV_NUMBER,
+            cv.Optional(CONF_PRESET): cv.boolean,
             cv.Optional(CONF_FILTERS): sensor.validate_filters,
             cv.Optional(CONF_DELTA): validate_delta,
             cv.GenerateID(CONF_DELTA_FILTER_ID): cv.declare_id(sensor.DeltaFilter)

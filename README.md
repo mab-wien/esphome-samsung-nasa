@@ -511,7 +511,7 @@ Here is the python entry that configures the above DHW Temperature sensor:
 
 | NASA Code | NASA Label                                | Description                             |
 |-----------|-------------------------------------------|-----------------------------------------|
-| 0x24FC    | LVAR_NM_OUT_SENSOR_VOLTAGE                | Heat pump voltage                       |
+| 0x24FC    | LVAR_NM_OUT_SENSOR_VOLTAGE                | Not a voltage, see optional presets     |
 | 0x4002    | ENUM_IN_OPERATION_MODE_REAL               | Current operation mode                  |
 | 0x4038    | ENUM_IN_STATE_HUMIDITY_PERCENT            | Only available with A/C units           |
 | 0x4067    | ENUM_IN_3WAY_VALVE                        | DHW valve (0=heat, 1=tank)              |
@@ -571,6 +571,50 @@ Here is the python entry that configures the above DHW Temperature sensor:
 | 0x8414    | LVAR_OUT_CONTROL_WATTMETER_ALL_UNIT_ACCUM | Heat pump consumed energy (total)       |
 
 Bear in mind that VAR_OUT type NASA Labels mean that you will need to assign the outdoor device to the component as it is the external heat pump unit that reports this data.
+
+### Optional presets
+
+The messages above are configured automatically. For the following messages this only happens with `preset: true`, so a sensor that already uses one of them keeps its raw value or its own scaling:
+
+```yaml
+sensor:
+  - platform: samsung_nasa
+    message: 0x8225
+    preset: true
+    nasa_device_id: nasa_device_2
+    name: "Target Condensing Temperature"
+```
+
+| NASA Code | Device  | Description                                                             | Unit |
+|-----------|---------|-------------------------------------------------------------------------|------|
+| 0x0202    | both    | Error code, 65535 is ignored                                            |      |
+| 0x22F7    | both    | Bus load of the device                                                  | %    |
+| 0x24FC    | both    | Telegrams the device has sent since its last report of this message     |      |
+| 0x420C    | indoor  | Outdoor temperature (same as 0x8204)                                    | °C   |
+| 0x4401    | indoor  | Estimated power of the indoor unit including heaters, not measured      | W    |
+| 0x440F    | indoor  | Error code (low 16 bits of the raw value)                               |      |
+| 0x8062    | outdoor | Defrost step, 0 = no defrost                                            |      |
+| 0x8225    | outdoor | Target condensing temperature in heating                                | °C   |
+| 0x8229    | outdoor | Main expansion valve                                                    | steps, no unit set |
+| 0x822E    | outdoor | EVI expansion valve                                                     | steps, no unit set |
+| 0x8247    | outdoor | Defrost step, 255 = no defrost                                          |      |
+| 0x8278    | outdoor | OCT1 temperature                                                        | °C   |
+| 0x8283    | outdoor | Double tube temperature (same as 0x821C), only sent on request          | °C   |
+| 0x82A8    | outdoor | Total capacity of the indoor units                                      | kW   |
+| 0x82A9    | outdoor | Total capacity of the indoor units, second value                        | kW   |
+| 0x82FC    | outdoor | EVI solenoid expansion valve                                            | steps, no unit set |
+| 0x8405    | outdoor | Compressor operating hours                                              | h    |
+
+- Without `preset`, or with `preset: false`, nothing changes.
+- Your own `unit_of_measurement`, `device_class`, `state_class`, `accuracy_decimals`, `icon` and `entity_category` still take precedence.
+- A preset does the complete conversion. An own `multiply` or `lambda` filter next to `preset: true` is therefore rejected, because the value would be converted twice. Other filters run after the conversion.
+- `preset: true` for a message without a preset is an error.
+- Values that stand for "not available" are reported as unknown (65535 for valves and 0x8247, 32767 and above for the capacities, more than 100 % for the bus load). In temperatures 65535 cannot be filtered: it is also the regular raw value of -0.1 °C. A device answers with it when it does not know the message, so assign the sensor to the device in the table.
+- The raw value stays available: a second sensor for the same message without `preset` reports it, for example for the upper bits of 0x440F.
+- 0x24FC is also configured automatically, but as a voltage. That is wrong and only kept so that existing sensors do not change; a warning is shown. When you switch to `preset: true`, the unit changes from V to none and Home Assistant asks what to do with the old statistics.
+- 0x8405 is stored in the EEPROM module of the outdoor unit and starts again with a different value when the module is replaced. Home Assistant treats a lower value as a reset, but adds the difference when the count jumps up to the value of another module.
+
+The presets have been checked on one EHS Mono (14 kW). The factor 8.6 of the capacities converts the raw unit (100 kcal/h) and should not depend on the model, but this has not been checked on other sizes.
 
 ## Binary Sensor
 
