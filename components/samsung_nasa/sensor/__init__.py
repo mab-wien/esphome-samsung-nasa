@@ -1,7 +1,13 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import sensor
-from esphome.const import CONF_DEFAULTS,CONF_FILTERS
+from esphome.const import (
+    CONF_DEFAULTS,
+    CONF_FILTERS,
+    CONF_LAMBDA,
+    CONF_MULTIPLY,
+    CONF_OR,
+)
 from ..nasa.nasa import NASA_Sensor
 from ..nasa.nasa_labels import nasa_labels
 from ..nasa.const import (
@@ -14,18 +20,50 @@ from .. import (
     NASA_CONTROLLER_ID,
     NASA_DEVICE_ID
 )
+from ..nasa.sensor_presets import sensor_presets
 from ..nasa.sensors import sensors
 
 
 AUTO_LOAD = ["samsung_nasa"]
 DEPENDENCIES = ["samsung_nasa"]
 
+CONF_PRESET = "preset"
+
+def has_conversion(filters):
+    if isinstance(filters, dict):
+        filters = [filters]
+    return any(
+        CONF_LAMBDA in f or CONF_MULTIPLY in f or has_conversion(f.get(CONF_OR))
+        for f in filters or [] if isinstance(f, dict)
+    )
+
+def requested_preset(config):
+    """The preset for 'preset: true'; it does the complete conversion of the raw value."""
+    nasa_message = config[NASA_MESSAGE]
+    nasa_sensor = sensor_presets.get(nasa_message, sensors.get(nasa_message))
+    if nasa_sensor is None:
+        raise cv.Invalid(
+            f"There is no preset for message {nasa_message}. "
+            f"Remove '{CONF_PRESET}' and set unit, device class and filters yourself",
+            path=[CONF_PRESET]
+        )
+    if has_conversion(config.get(CONF_FILTERS)):
+        raise cv.Invalid(
+            f"'{CONF_PRESET}: true' already converts the raw value, a '{CONF_MULTIPLY}' or '{CONF_LAMBDA}' "
+            f"filter would convert it twice. Remove the filter or remove '{CONF_PRESET}'",
+            path=[CONF_FILTERS]
+        )
+    return nasa_sensor
+
 def validate(config):
     if NASA_MESSAGE not in config:
         return config
 
     nasa_message = config[NASA_MESSAGE]
-    nasa_sensor = sensors.get(nasa_message)
+    if config.get(CONF_PRESET):
+        nasa_sensor = requested_preset(config)
+    else:
+        nasa_sensor = sensors.get(nasa_message)
 
     # --- Sensor found → Auto-Config
     if nasa_sensor is not None:
@@ -71,7 +109,10 @@ def validate(config):
 
 nasa_schema = cv.All(
     cv.Schema(
-        {cv.Required(NASA_MESSAGE): cv.hex_int},
+        {
+            cv.Required(NASA_MESSAGE): cv.hex_int,
+            cv.Optional(CONF_PRESET): cv.boolean
+        },
         extra=cv.ALLOW_EXTRA
     ),
     validate
@@ -84,6 +125,7 @@ CONFIG_SCHEMA = cv.All(
         {
             cv.GenerateID(): cv.declare_id(NASA_Sensor),
             cv.Required(NASA_MESSAGE): cv.hex_int,
+            cv.Optional(CONF_PRESET): cv.boolean,
             cv.Optional(CONF_FILTERS): sensor.validate_filters
         }
     )
