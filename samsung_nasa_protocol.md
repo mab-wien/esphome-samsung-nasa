@@ -128,10 +128,10 @@ Checked with recorded values of one EHS Mono (AE260RNWMGG / AE140BXYDGG). Other 
 | 0x0202 | error code; without an error the outdoor unit can switch between 0 and 65535 |
 | 0x8247 | defrost step, 255 = no defrost in progress |
 | 0x8234 | **not** an evaporator temperature: only 250, 300 and 330 were seen. 250 for about 50 s after power-on, 330 only at an outdoor temperature of about 4 to 9 °C with the compressor running, otherwise 300; switched between 9.0 and 9.1 °C. Probably a value from a table (value / 10); unit and meaning unconfirmed |
-| 0x823F | **not** a valve step: constant 200 in more than 80,000 messages while 0x8229 moved between 0 and 2000; meaning unconfirmed |
+| 0x823F | **not** a valve step: constant 200 in more than 80,000 messages while 0x8229 moved between 0 and 2000. Presumably 200 + number of the leading outdoor unit, which fits the name CONTROL\_PRIME\_UNIT; not checked with several outdoor units |
 | 0x8229, 0x822E, 0x82FC | positions of the main, EVI and EVI solenoid expansion valve in steps, 0 to 2000 |
 | 0x82A8, 0x82A9 | 0 or 120, both always equal. 120 / 8.6 = 13.95 kW on this 14 kW unit |
-| 0x8405 | operating hours of the compressor; matched the hours counted from 0x8238 (94 / 94.5, 90 / 90.7, 125 / 125.3, 288 / 288.4 h). Went back by 1 h once after a power cut |
+| 0x8405 | operating hours of the compressor; matched the hours counted from 0x8238 (94 / 94.5, 90 / 90.7, 125 / 125.3, 288 / 288.4 h). Went back by 1 h once after the power had been switched off and on |
 | 0x824C | counts while the compressor runs and restarts at every defrost; unit unknown |
 | 0x22F7 | bus load in % |
 | 0x24FC | telegrams the device has sent since it last reported this message, not a voltage |
@@ -140,9 +140,9 @@ Checked with recorded values of one EHS Mono (AE260RNWMGG / AE140BXYDGG). Other 
 outdoor unit) the difference to the counted telegrams was 0 in the median and -1 to +1 in 90 % of the intervals, at most 14.
 The indoor unit, which sends far less, reports 0 to 24.
 
-The factor 8.6 of the capacities (0x4211, 0x4212, 0x8233, 0x82A8, 0x82A9) fits a raw unit of 100 kcal/h (1 kW = 860 kcal/h).
-As a pure unit conversion it would be the same for every model. This is an interpretation and only checked on this one unit;
-8.5 (14.1 kW) cannot be excluded.
+The factor 8.6 of the capacities (0x4211, 0x4212, 0x8233, 0x82A8, 0x82A9) is a unit conversion: 1 kW = 860 kcal/h, the raw
+unit is 100 kcal/h. It does not depend on the size of the unit: 0x82E3 reports 140 = 14.0 kW, 14.0 x 8.6 = 120.4 gives the
+raw value 120, while 8.5 would give 119. No recordings of other sizes were available.
 
 0x824C and 0x8405 are stored in the EEPROM module of the outdoor unit: with a replacement module both were 0, with the
 original module back in place they had their old values.
