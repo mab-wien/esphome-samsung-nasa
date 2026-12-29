@@ -533,7 +533,7 @@ sensor:
 - 0x24FC is also configured automatically, but as a voltage. That is wrong and only kept so that existing sensors do not change; a warning is shown. When you switch to `preset: true`, the unit changes from V to none and Home Assistant asks what to do with the old statistics.
 - 0x8405 is stored in the EEPROM module of the outdoor unit and starts again with a different value when the module is replaced. Home Assistant treats a lower value as a reset, but adds the difference when the count jumps up to the value of another module.
 
-The presets have been checked on one EHS Mono (14 kW). The factor 8.6 of the capacities converts the raw unit (100 kcal/h) and should not depend on the model, but this has not been checked on other sizes.
+The presets have been checked on one EHS Mono (14 kW). The factor 8.6 of the capacities is a unit conversion (1 kW = 860 kcal/h, raw unit 100 kcal/h) and does not depend on the size of the unit: 0x82E3 reports 14.0 kW, and 14.0 x 8.6 = 120.4 gives the raw value 120 of 0x82A8. No recordings of other sizes were available.
 
 ## Binary Sensor
 
