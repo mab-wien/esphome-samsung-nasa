@@ -84,6 +84,7 @@ def temp_sensor_defaults():
     )
 
 sensors = {
+    # Not a voltage: label, unit and device class are only kept for existing sensors, see sensor_presets.py
     0x24FC: {
         NASA_LABEL: "LVAR_NM_OUT_SENSOR_VOLTAGE",
         NASA_MODE: CONTROLLER_MODE_STATUS,

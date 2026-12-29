@@ -64,6 +64,11 @@ def validate(config):
         nasa_sensor = requested_preset(config)
     else:
         nasa_sensor = sensors.get(nasa_message)
+        if nasa_sensor is not None and nasa_message in sensor_presets:
+            cv._LOGGER.warning(
+                "The automatic configuration of NASA message %s is wrong and only kept for existing sensors. "
+                "Use '%s: true' for the corrected one", nasa_message, CONF_PRESET
+            )
 
     # --- Sensor found → Auto-Config
     if nasa_sensor is not None:

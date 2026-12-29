@@ -5,6 +5,7 @@ from esphome.const import (
     DEVICE_CLASS_DURATION,
     DEVICE_CLASS_POWER,
     ENTITY_CATEGORY_DIAGNOSTIC,
+    ICON_COUNTER,
     ICON_FLASH,
     ICON_TIMELAPSE,
     STATE_CLASS_MEASUREMENT,
@@ -65,6 +66,14 @@ sensor_presets = {
         state_class=STATE_CLASS_MEASUREMENT,
         entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
         filters=[{CONF_LAMBDA: Lambda("return x > 100 ? NAN : x;")}]
+    )),
+    # Telegrams the device has sent since it last reported this message (about every 190 s), not a voltage.
+    # sensors.py keeps the old definition for existing sensors.
+    0x24FC: preset("LVAR_NM___", sensor_defaults(
+        icon=ICON_COUNTER,
+        state_class=STATE_CLASS_MEASUREMENT,
+        entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+        filters=[{CONF_LAMBDA: Lambda("return x < 0 ? NAN : x;")}]
     )),
     # Outdoor temperature as known by the indoor unit
     0x420C: preset("NASA_INDOOR_OUTER_TEMP", temp_sensor_defaults()),
